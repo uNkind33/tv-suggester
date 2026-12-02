@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate } from '@/lib/locations'
 import styles from './LoginPage.module.css'
 import { usePresenter } from './logic/usePresenter'
 

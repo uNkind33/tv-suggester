@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
+import type { ApiErrorCode } from '@shared/api'
 
 const ERROR_TEXTS: Record<ApiErrorCode, string> = {
   network: 'Can’t reach the server. Check your connection.',

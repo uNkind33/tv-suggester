@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from 'express'
 import { authRouter } from '@/routes/auth'
 import { isClientError } from '@/lib/isClientError'
 import { favoritesRouter } from '@/routes/favorites'
+import { flagsRouter } from '@/routes/flags'
 import { requireUser } from '@/routes/requireUser'
 import { sendError } from '@/routes/sendError'
 import { showsRouter } from '@/routes/shows'
@@ -21,5 +22,6 @@ app.use(cors({ origin: process.env.CORS_ORIGIN ?? true }))
 app.use(express.json({ limit: '10kb' }))
 app.use('/api/auth', authRouter)
 app.use('/api/shows', showsRouter)
+app.use('/api/flags', flagsRouter)
 app.use('/api/favorites', requireUser, favoritesRouter)
 app.use(handleUnexpected)

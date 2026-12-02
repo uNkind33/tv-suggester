@@ -1,6 +1,5 @@
-import { Route, Routes } from 'react-router'
 import Toast from '@/components/Toast/Toast'
-import { HOME_PATH, LOGIN_PATH } from '@/lib/paths'
+import { HOME_PATH, LOGIN_PATH, Route, Routes } from '@/lib/locations'
 import LoginPage from './LoginPage/LoginPage'
 import ShowsExplorer from './ShowsExplorer/ShowsExplorer'
 import { usePresenter } from './logic/usePresenter'

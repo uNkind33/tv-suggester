@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LOGIN_PATH } from '@/lib/paths'
+import { LOGIN_PATH } from '@/lib/locations'
 import { useAuthStore } from '@/store/authStore'
 import { logout } from './tasks/logout'
 
