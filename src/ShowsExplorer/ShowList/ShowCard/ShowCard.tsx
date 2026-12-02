@@ -1,5 +1,6 @@
 import type { Show } from '@shared/api'
 import FavoriteStar from './FavoriteStar/FavoriteStar'
+import NeonCard from './NeonCard/NeonCard'
 import styles from './ShowCard.module.css'
 import { usePresenter } from './logic/usePresenter'
 
@@ -8,7 +9,9 @@ interface Props {
 }
 
 export default function ShowCard({ show }: Props) {
-  const { posterUrl, initial, year, ratingLabel, genresLabel } = usePresenter(show)
+  const { isNeon, posterUrl, initial, year, ratingLabel, genresLabel } = usePresenter(show)
+
+  if (isNeon) return <NeonCard show={show} />
 
   return (
     <article className={styles.card}>

@@ -1,6 +1,6 @@
+import type { ApiErrorCode } from '@shared/api'
 import { deleteAllFavorites } from '@/api/favorites'
 import { toApiErrorCode } from '@/api/httpClient'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
 import { useAuthStore } from '@/store/authStore'
 import { useFavoritesStore } from '@/store/favoritesStore'
 import { endSession } from '@/tasks/endSession'

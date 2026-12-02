@@ -45,3 +45,6 @@ export interface Session extends User {
 /** Код ошибки в теле ответа `{ error }`. Текст для пользователя делает клиент. */
 export const ERROR_CODES = ['bad-request', 'unauthorized', 'not-found', 'upstream', 'server'] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
+
+/** Что пошло не так при обращении к серверу: код сервера или `network` (ответа нет). Текст для пользователя делает presenter. */
+export type ApiErrorCode = ErrorCode | 'network'

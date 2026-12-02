@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link } from '@/lib/locations'
 import styles from './UserBar.module.css'
 import { usePresenter } from './logic/usePresenter'
 

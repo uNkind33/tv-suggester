@@ -1,5 +1,4 @@
-import type { User } from '@shared/api'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
+import type { ApiErrorCode, User } from '@shared/api'
 import { useAuthStore } from '@/store/authStore'
 import { loadFavorites } from './loadFavorites'
 

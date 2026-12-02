@@ -10,7 +10,7 @@
 | Presenter | `logic/usePresenter.ts` | Читает store, готовит данные для View (форматирование, флаги, тексты), знает, какую task вызвать на какое событие, держит локальное состояние действия (`isPending`), показывает toast по результату task | Не содержит JSX, не ходит в сеть, не содержит бизнес-правил |
 | Task | `logic/tasks/verbNoun.ts` | Бизнес-логика: один вариант использования = одна обычная функция; возвращает результат | Не импортирует React, не знает про компоненты, не готовит текст для пользователя |
 | Хуки | `logic/useX.ts` (общие для приложения — `src/hooks/`, когда понадобятся) | React-клейка для presenter: debounce, подписки, `useEffect` | Не содержат бизнес-правил |
-| Инфраструктура | `api/`, `store/`, `lib/` | Сеть (и отмена запросов), состояние (store — только данные), чистые утилиты | Не знает про React-компоненты; store не содержит логики |
+| Инфраструктура | `api/`, `store/`, `lib/` | Сеть (и отмена запросов), состояние (store — только данные), `lib/` — обёртки над браузером, SDK, сторонними пакетами | Не знает про компоненты приложения; store не содержит логики; lib не знает про store и tasks (обёртка над сторонней библиотекой вроде роутера может отдавать её React-компоненты) |
 
 **Task (вариант использования).** Бизнес существует внутри и вне приложения, поэтому его логика не привязана к React. Task — plain function, имя — глагол + объект (`toggleFavorite`, `selectGenre`, `loadShows`; не `useFavorite`, не `favoriteHandler`). Из лекции: task — функция-глагол, без React, со store напрямую, возвращает результат presenter'у, `loading`/`error` действия живут в presenter. Остальное ниже — договорённости проекта (ARCHITECTURE.md, п. 17–21 и 25–33; принципы лекции 3 — п. 34–38); если курс скажет иначе, меняем их.
 
@@ -41,7 +41,7 @@
 - **Tasks и хуки раскладываются по тем же правилам, что компоненты:** нужна одному компоненту — `Component/logic/tasks/`; нескольким в одной ветке — `logic/tasks/` ближайшего общего предка (`ShowsExplorer/logic/tasks/loadShows.ts`, `ShowsExplorer/logic/useToggleFavorite.ts`); разным веткам — глобальная `src/tasks/` (`showToast`).
 - `logic/usePresenter.ts` — только если есть что готовить. Пустой presenter не создавай. Увидел логику в View — вынеси её в presenter.
 - Инфраструктура в корне `src`: `api/`, `store/`, `lib/`, `hooks/`, `tasks/`, `components/` (папку создаём, когда в ней есть что положить).
-- **Страница** — обычный компонент верхнего уровня (`src/LoginPage/`), лежит рядом с `ShowsExplorer`. Маршруты — в `App.tsx`, пути — константы в `lib/paths.ts`. У корневого `App` логика в `src/logic/` (так же, как `Name/logic/` у остальных).
+- **Страница** — обычный компонент верхнего уровня (`src/LoginPage/`), лежит рядом с `ShowsExplorer`. Маршруты — в `App.tsx`, пути — константы в `lib/locations.ts`; роутер (`Link`, `Navigate`, `Routes`) импортируем оттуда, а не из `react-router`. У корневого `App` логика в `src/logic/` (так же, как `Name/logic/` у остальных).
 - Стили — CSS Modules рядом с компонентом (`Name.module.css`).
 - Импорты: `@/` (= `src/`) для `api`, `store`, `lib`, `hooks`, `tasks`, `components` и всего, что выше по дереву; `./` — только для своего компонента и его детей (`./logic/usePresenter`). `../` не пишем.
 
@@ -59,7 +59,7 @@
 - Запросы к API — только через функции в `api/`; их вызывают tasks. Компоненты и presenter их не вызывают.
 - Загрузку делает task (`loadShows`): статусы `idle | loading | success | error` пишет в store, возвращает `{ error }`. Отмена прошлого запроса (`AbortController`) и защита от гонок — в `api/` (`fetchShowsPage` сам отменяет предыдущий). Не пиши `fetch` в `useEffect` компонента.
 - **Frontend и backend.** Frontend отвечает за UI, debounce и состояние экрана. Бизнес-логика (TVmaze, кэш, фильтр по жанрам, пагинация, избранное, сессии) живёт на backend (`server/`). Клиент не фильтрует и не пагинирует и не знает про TVmaze: он просит нужную страницу и рисует то, что пришло.
-- **Backend** повторяет слои клиента без View: `server/routes/` — роль presenter (разобрать запрос, вызвать task, превратить результат в HTTP-ответ), `server/tasks/` — бизнес-логика без Express и без HTTP-статусов, `server/storage/` — данные в памяти (`const cache = {}`, `const favorite = {}`) и простые методы чтения и записи без правил, `server/api/` — запросы к TVmaze, `server/lib/` — чистые функции. Те же правила: ≤120 строк, имена tasks — глаголы, task возвращает результат. TTL кэша проверяет task `getCached`, а не storage.
+- **Backend** повторяет слои клиента без View: `server/routes/` — роль presenter (разобрать запрос, вызвать task, превратить результат в HTTP-ответ), `server/tasks/` — бизнес-логика без Express и без HTTP-статусов, `server/storage/` — данные в памяти (`const cache = {}`, `const favorite = {}`) и простые методы чтения и записи без правил, `server/api/` — запросы к TVmaze, `server/lib/` — обёртки над внешним (`sseHub`) и чистые функции. Те же правила: ≤120 строк, имена tasks — глаголы, task возвращает результат. TTL кэша проверяет task `getCached`, а не storage.
 - Ошибки между сервером и клиентом ходят кодами: `{ error: 'not-found' | 'upstream' | ... }` + HTTP-статус. Текст для пользователя делает клиент (presenter).
 - Типы и константы контракта API (`Show`, `ShowsPage`, `ErrorCode`, `MIN_QUERY_LENGTH`) лежат в `shared/` и импортируются как `@shared/...`; на клиенте и сервере их не дублируем. В `server/` алиас `@/` = `server/`.
 - Поиск «по набору текста» — debounce в presenter (хук `useTermDebounce` вызывает task `searchByTerm`) и минимальная длина запроса.
@@ -73,7 +73,7 @@ Component → Interface → Presenter → Interface → Task → Store
                           └──────── читает ────────────┘ (Presenter → Store напрямую)
 ```
 
-- **Зависимость идёт от часто меняющегося к редко меняющемуся (как в SOLID):** только вниз по схеме. Нижний слой не импортирует верхний: store не знает про `api/`, task и React; `api/` не знает про store и tasks; task не знает про React и presenter. Типу, нужному нижнему слою, место в нём самом или в `lib/` / `shared/` (`ApiErrorCode` — в `lib/`).
+- **Зависимость идёт от часто меняющегося к редко меняющемуся (как в SOLID):** только вниз по схеме. Нижний слой не импортирует верхний: store не знает про `api/`, task и React; `api/` не знает про store и tasks; task не знает про React и presenter. Типу, нужному нижнему слою, место в нём самом или в `shared/` (`ApiErrorCode` — в `shared/api.ts`).
 - **Между слоями интерфейс:** View получает props и результат `usePresenter()`, presenter получает результат task. Больше они друг о друге ничего не знают.
 - **Читает store presenter (селектор, `getState`), пишет — только task.**
 - **В store только глобальные данные и никакой логики.** Данные одного компонента (текст в форме, `isPending`, `isReady`) — `useState` в presenter.
@@ -94,7 +94,12 @@ Component → Interface → Presenter → Interface → Task → Store
 - **Таймаут** есть у каждого запроса (`REQUEST_TIMEOUT_MS` в `api/httpClient.ts`), иначе `App` ждал бы вход бесконечно. Битое тело запроса сервер отдаёт как `bad-request`, а не как 500.
 - **Страницы.** Переход — JSX по готовому флагу из presenter (`if (isLoggedIn) return <Navigate />`); `navigate()` вызывает только presenter. Пока не знаем, гость ли это, `App` страницы не показывает.
 
-## 7. Чек-лист перед тем как сказать «готово»
+## 7. Lib и feature flags
+
+- **`lib/` — адаптер к внешнему:** `EventSource`, `localStorage`, SDK, сторонний пакет. Lib даёт свой интерфейс (`subscribeToStream`, `readStorage`), а presenter, task и `api/` зависят от него, а не от технологии. Lib не знает про store, tasks, React. Нужно обратиться к браузерному или внешнему API — сначала проверь, нет ли для него Lib, и заведи, если нет. Чистую функцию в Lib переносить не нужно.
+- **Флаги:** контракт в `shared/flags.ts` (имя, значения, default); новый флаг — запись там. Backend: `routes/flags` → `setFlag` → `storage/flags` + `lib/sseHub.broadcast`. Клиент: `watchFlags` (task) пишет флаги в `flagsStore`, presenter читает узким селектором, View по готовому флагу (`isNeon`) выбирает вариант: другая разметка — дочерний компонент (`ShowCard/NeonCard/`), только цвета — `data-` атрибут. Сменили флаг — экран обновился без перезагрузки, `useEffect` по store для этого не нужен.
+
+## 8. Чек-лист перед тем как сказать «готово»
 
 1. В View нет логики (см. раздел 1), в presenter нет бизнес-правил, в store нет действий, в task нет React и текстов для пользователя.
 2. У каждого presenter есть причина существовать; пустых нет.
@@ -105,9 +110,10 @@ Component → Interface → Presenter → Interface → Task → Store
 7. `npm run lint` и `npm run build` проходят без ошибок.
 8. Токен трогает только `api/session.ts`; новый личный store очищается в `endSession` и загружается в `startSession`.
 9. Зависимости идут только вниз (store не импортирует `api/`), в store нет вычисляемых и одно-компонентных данных, селекторы узкие.
-10. Новое правило, возникшее на практике, добавлено в «Добавлено на практике» в ARCHITECTURE.md.
+10. Обращение к браузерному или внешнему API идёт через Lib, а не напрямую из task, presenter или api (`localStorage`, `EventSource`, роутер).
+11. Новое правило, возникшее на практике, добавлено в «Добавлено на практике» в ARCHITECTURE.md.
 
-## 8. Пример (образец в проекте)
+## 9. Пример (образец в проекте)
 
 `src/ShowsExplorer/Genres/`:
 

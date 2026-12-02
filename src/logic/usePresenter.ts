@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { showToast } from '@/tasks/showToast'
 import { restoreSession } from './tasks/restoreSession'
+import { useFlagsStream } from './useFlagsStream'
 
 export function usePresenter() {
   // нужно только App, поэтому не в store: пока не знаем, гость ли это, страницы не показываем
@@ -14,6 +15,8 @@ export function usePresenter() {
       setIsReady(true)
     })
   }, [])
+
+  useFlagsStream()
 
   return { isReady }
 }

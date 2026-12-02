@@ -1,12 +1,14 @@
 import type { Show } from '@shared/api'
+import { useFlagsStore } from '@/store/flagsStore'
+import { getShowBasics } from './getShowBasics'
 
 export function usePresenter(show: Show) {
+  const isNeon = useFlagsStore((state) => state.flags.showCardDesign === 'neon')
   const rating = show.rating.average
 
   return {
-    posterUrl: show.image?.original ?? null,
-    initial: show.name[0],
-    year: show.premiered?.slice(0, 4) ?? null,
+    isNeon,
+    ...getShowBasics(show),
     ratingLabel: rating === null ? null : `★ ${rating}`,
     genresLabel: show.genres.join(' · '),
   }

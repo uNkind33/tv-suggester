@@ -1,7 +1,7 @@
+import type { ApiErrorCode } from '@shared/api'
 import { fetchCurrentUser } from '@/api/auth'
 import { toApiErrorCode } from '@/api/httpClient'
 import { getToken } from '@/api/session'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
 import { endSession } from '@/tasks/endSession'
 import { startSession } from '@/tasks/startSession'
 

@@ -36,6 +36,7 @@ npm run lint         # oxlint
 - Вход по одному email, без пароля: отдельная страница `#/login`, после входа вверху виден email и кнопка «Log out». Сессия хранится на backend (`const sessions = {}`), токен — в `localStorage`, поэтому перезагрузка страницы не выходит из аккаунта.
 - Гость ищет и смотрит сериалы, но избранным пользоваться не может: кнопки избранного нет, клик по звёздочке просит войти.
 - Избранное личное: звёздочка на карточке, кнопка со счётчиком и панель со списком; toast при добавлении и удалении. При двух и больше избранных в панели есть кнопка «Clear all»: спрашивает подтверждение в модальном окне и очищает список. Список лежит на backend по email (`favorite[email]`): вышел, вошёл под тем же email — прежний список на месте.
+- Feature flags: общий механизм на backend (`shared/flags.ts` описывает флаги и допустимые значения). Первый флаг `showCardDesign` (`classic` | `neon`) переключает дизайн карточек: `neon` — срезанный постер, круглый значок рейтинга, жанры чипами, неоновая рамка. Сменить его можно прямо из браузера: `/api/flags/set?name=showCardDesign&value=neon`. Все открытые вкладки получают изменение по SSE и перерисовывают карточки без перезагрузки.
 - Состояния списка: подсказка, скелетон, ошибка с кнопкой Retry, «Nothing found».
 - Смена запроса или жанра всегда возвращает на первую страницу.
 
@@ -52,6 +53,10 @@ npm run lint         # oxlint
 | DELETE | `/api/favorites/:id` | 204; если шоу нет в избранном, это не ошибка |
 | DELETE | `/api/favorites` | 204; очищает всё избранное пользователя |
 
+| GET | `/api/flags` | текущие значения флагов: `{ showCardDesign: 'classic' }` |
+| GET | `/api/flags/set?name=&value=` | меняет флаг и рассылает новое значение всем клиентам; неизвестный флаг — 404, недопустимое значение — 400 |
+| GET | `/api/flags/stream` | SSE: событие `flags` со всеми значениями при подключении и после каждой смены |
+
 `/api/favorites` и `/api/auth/me` требуют заголовок `Authorization: Bearer <token>`, иначе 401.
 
 Ошибки: `{ error: 'bad-request' | 'unauthorized' | 'not-found' | 'upstream' | 'server' }` со статусом 400 / 401 / 404 / 502 / 500. Типы контракта — `shared/api.ts`.
@@ -62,18 +67,19 @@ npm run lint         # oxlint
 
 ```
 shared/api.ts                контракт API: Show, ShowsPage, Favorites, User, Session, ErrorCode
+shared/flags.ts              контракт feature flags: FEATURE_FLAGS (имена, значения, по умолчанию), FlagValues
 server/                      backend
   index.ts, app.ts           запуск, Express, CORS, обработка непредвиденного
   routes/                    роль presenter: разобрать запрос -> task -> HTTP-ответ (sendError); requireUser пускает только вошедших
-  tasks/                     бизнес-логика: searchShows, getCached, createSession, getSessionUser, destroySession, избранное (addFavorite, removeFavorite, listFavorites, clearFavorites; email первым аргументом)
-  storage/                   данные в памяти без правил: cache, sessions, favorite (по email)
+  tasks/                     бизнес-логика: searchShows, getCached, createSession, getSessionUser, destroySession, избранное (addFavorite, removeFavorite, listFavorites, clearFavorites; email первым аргументом), флаги (getFlags, setFlag)
+  storage/                   данные в памяти без правил: cache, sessions, favorite (по email), flags
   api/tvmaze.ts              запросы к TVmaze: fetchShows, fetchShow
-  lib/                       чистые функции: genres, paginate, email
+  lib/                       sseHub (обёртка над открытыми SSE-соединениями Express) и чистые функции: genres, paginate, email
 src/
-  main.tsx, App.tsx          точка входа (HashRouter); App: маршруты `/` и `/login`, Toast; logic/: usePresenter, tasks/restoreSession
-  api/                       запросы к нашему backend: httpClient (ApiError, коды, токен в заголовок), session (владеет токеном), auth, shows (владеет отменой), favorites
-  store/                     Zustand, только данные: auth, search, shows, favorites, toast
-  lib/paths.ts               адреса страниц
+  main.tsx, App.tsx          точка входа (HashRouter); App: маршруты `/` и `/login`, Toast; logic/: usePresenter, tasks/restoreSession, watchFlags
+  api/                       запросы к нашему backend: httpClient (ApiError, коды, токен в заголовок), session (владеет токеном), auth, shows (владеет отменой), favorites, flags (подписка на SSE)
+  store/                     Zustand, только данные: auth, search, shows, favorites, flags, toast
+  lib/                       обёртки над внешним: eventStream (EventSource), storage (localStorage), locations (react-router и адреса страниц)
   tasks/                     tasks для разных веток: startSession, endSession, loadFavorites, showToast, hideToast
   LoginPage/                 страница входа; logic/: usePresenter, getLoginErrorText; tasks/: login
   components/Toast/          уведомления (общий для приложения), logic/: usePresenter, getToastText
@@ -83,7 +89,7 @@ src/
     SearchBar/logic/           usePresenter, useTermDebounce; tasks/: typeQuery, searchByTerm
     Genres/ (GenreChip/)       logic/tasks/: selectGenre
     Pagination/                logic/tasks/: goToPage
-    ShowList/                  logic/: usePresenter, getErrorText; ShowCard/ (FavoriteStar/), ShowListSkeleton/, StateMessage/
+    ShowList/                  logic/: usePresenter, getErrorText; ShowCard/ (FavoriteStar/, NeonCard/ — вариант для флага), ShowListSkeleton/, StateMessage/
     UserBar/                   email и Log out (гостю — ссылка Log in); logic/tasks/: logout
     FavoritesButton/           кнопка со счётчиком (только вошедшим); FavoritesPanel/ (FavoriteRow/, ConfirmDialog/; logic/tasks/: clearFavorites)
 ```
@@ -145,6 +151,8 @@ server: requireUser -> getSessionUser(token) -> email в res.locals -> tasks и�
 
 ## Ограничения
 
+- Каждая открытая вкладка держит одно долгое SSE-соединение. По HTTP/1.1 браузер пускает около 6 соединений на адрес, поэтому при шести и более вкладках обычные запросы могут ждать в очереди; HTTP/2 это снимает. Лимита соединений и закрытия при остановке сервера нет.
+- Флаги лежат в памяти сервера и после перезапуска возвращаются к значениям по умолчанию. Менять их может любой, кто открыл URL: в учебном проекте это условие задания (GET из браузера, без защиты).
 - Кэш, сессии и избранное живут в памяти сервера: перезапуск стирает их (все выходят из аккаунта и теряют избранное), БД нет.
 - Вход без пароля: любой, кто знает чужой email, войдёт под ним. Для учебного проекта это условие задания, для настоящего нужна проверка владения почтой.
 - Кэш не вытесняет устаревшие записи и не склеивает одновременные одинаковые запросы: для долгоживущего сервера это утечка памяти, для учебного проекта допустимо.

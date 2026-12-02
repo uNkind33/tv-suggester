@@ -1,6 +1,5 @@
-import { MIN_QUERY_LENGTH } from '@shared/api'
+import { MIN_QUERY_LENGTH, type ApiErrorCode } from '@shared/api'
 import { isAbortError, toApiErrorCode } from '@/api/httpClient'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
 import { abortFetchShowsPage, fetchShowsPage } from '@/api/shows'
 import { useSearchStore } from '@/store/searchStore'
 import { useShowsStore } from '@/store/showsStore'
