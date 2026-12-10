@@ -1,9 +1,9 @@
 import type { ApiErrorCode, Show } from '@shared/api'
+import StateMessage from '@/components/StateMessage/StateMessage'
 import type { AsyncStatus } from '@/store/showsStore'
 import ShowCard from './ShowCard/ShowCard'
 import ShowListSkeleton from './ShowListSkeleton/ShowListSkeleton'
 import styles from './ShowList.module.css'
-import StateMessage from './StateMessage/StateMessage'
 import { usePresenter } from './logic/usePresenter'
 
 interface Props {

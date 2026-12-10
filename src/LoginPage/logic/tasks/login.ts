@@ -3,6 +3,7 @@ import { postLogin } from '@/api/auth'
 import { toApiErrorCode } from '@/api/httpClient'
 import { setToken } from '@/api/session'
 import { startSession } from '@/tasks/startSession'
+import { trackEvent } from '@/tasks/trackEvent'
 
 export type LoginResult =
   | { error: null; favoritesError: ApiErrorCode | null }
@@ -15,9 +16,15 @@ export async function login(email: string): Promise<LoginResult> {
     setToken(token)
     const { favoritesError } = await startSession({ email: confirmed })
     // сессия пропала сразу после входа: `endSession` уже сработала, вход не удался
-    if (favoritesError === 'unauthorized') return { error: 'unauthorized' }
+    if (favoritesError === 'unauthorized') {
+      trackEvent('login_failed', { error: 'unauthorized' })
+      return { error: 'unauthorized' }
+    }
+    trackEvent('login_succeeded')
     return { error: null, favoritesError }
   } catch (error) {
-    return { error: toApiErrorCode(error) }
+    const code = toApiErrorCode(error)
+    trackEvent('login_failed', { error: code })
+    return { error: code }
   }
 }

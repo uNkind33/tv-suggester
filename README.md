@@ -37,6 +37,7 @@ npm run lint         # oxlint
 - Гость ищет и смотрит сериалы, но избранным пользоваться не может: кнопки избранного нет, клик по звёздочке просит войти.
 - Избранное личное: звёздочка на карточке, кнопка со счётчиком и панель со списком; toast при добавлении и удалении. При двух и больше избранных в панели есть кнопка «Clear all»: спрашивает подтверждение в модальном окне и очищает список. Список лежит на backend по email (`favorite[email]`): вышел, вошёл под тем же email — прежний список на месте.
 - Feature flags: общий механизм на backend (`shared/flags.ts` описывает флаги и допустимые значения). Первый флаг `showCardDesign` (`classic` | `neon`) переключает дизайн карточек: `neon` — срезанный постер, круглый значок рейтинга, жанры чипами, неоновая рамка. Сменить его можно прямо из браузера: `/api/flags/set?name=showCardDesign&value=neon`. Все открытые вкладки получают изменение по SSE и перерисовывают карточки без перезагрузки.
+- Аналитика: каждое значимое действие (открытие страницы, поиск и его итог, жанр, страница выдачи, вход и выход, избранное, попытка гостя добавить в избранное, ошибки) уходит событием на backend. Страница `#/analytics` (ссылка «Analytics» вверху, доступна и гостям) показывает группу «Anonymous (guests)» и всех вошедших, а по клику на пользователя — историю: сводка (действия, визиты, поиски, пустые выдачи, избранное, ошибки), фильтр по категориям и timeline по визитам в хронологическом порядке.
 - Состояния списка: подсказка, скелетон, ошибка с кнопкой Retry, «Nothing found».
 - Смена запроса или жанра всегда возвращает на первую страницу.
 
@@ -53,6 +54,9 @@ npm run lint         # oxlint
 | DELETE | `/api/favorites/:id` | 204; если шоу нет в избранном, это не ошибка |
 | DELETE | `/api/favorites` | 204; очищает всё избранное пользователя |
 
+| POST | `/api/analytics/events` | записать событие (`AnalyticsEventInput`); владелец определяется по токену, без токена — группа `anonymous`; неизвестный тип или плохой `visitorId` — 400; 204 |
+| GET | `/api/analytics/users` | `AnalyticsUser[]`: `key` (email или `anonymous`), `eventsCount`, `lastEventAt`; группа анонимов всегда первая |
+| GET | `/api/analytics/users/:key` | `UserHistory`: `user` и `events` по времени; неизвестный пользователь — 404 |
 | GET | `/api/flags` | текущие значения флагов: `{ showCardDesign: 'classic' }` |
 | GET | `/api/flags/set?name=&value=` | меняет флаг и рассылает новое значение всем клиентам; неизвестный флаг — 404, недопустимое значение — 400 |
 | GET | `/api/flags/stream` | SSE: событие `flags` со всеми значениями при подключении и после каждой смены |
@@ -67,30 +71,33 @@ npm run lint         # oxlint
 
 ```
 shared/api.ts                контракт API: Show, ShowsPage, Favorites, User, Session, ErrorCode
-shared/flags.ts              контракт feature flags: FEATURE_FLAGS (имена, значения, по умолчанию), FlagValues
+shared/flags.ts              контракт feature flags: FEATURE_FLAGS (имена, значения, по умолчанию), FlagValues, DEFAULT_FLAGS и проверки isFlagName / isFlagValue / parseFlags (общие для сервера и клиента)
+shared/analytics.ts          контракт аналитики: AnalyticsPayloads (события и их данные), EVENT_CATEGORY, AnalyticsEvent, AnalyticsUser, UserHistory
 server/                      backend
   index.ts, app.ts           запуск, Express, CORS, обработка непредвиденного
-  routes/                    роль presenter: разобрать запрос -> task -> HTTP-ответ (sendError); requireUser пускает только вошедших
-  tasks/                     бизнес-логика: searchShows, getCached, createSession, getSessionUser, destroySession, избранное (addFavorite, removeFavorite, listFavorites, clearFavorites; email первым аргументом), флаги (getFlags, setFlag)
-  storage/                   данные в памяти без правил: cache, sessions, favorite (по email), flags
+  routes/                    роль presenter: разобрать запрос -> task -> HTTP-ответ (sendError); requireUser пускает только вошедших, optionalUser определяет вошедшего, но пускает и гостей
+  tasks/                     бизнес-логика: searchShows, getCached, createSession, getSessionUser, destroySession, избранное (addFavorite, removeFavorite, listFavorites, clearFavorites; email первым аргументом), флаги (getFlags, setFlag), аналитика (recordEvent, listAnalyticsUsers, getUserHistory)
+  storage/                   данные в памяти без правил: cache, sessions, favorite (по email), flags, analytics (по email или `anonymous`)
   api/tvmaze.ts              запросы к TVmaze: fetchShows, fetchShow
-  lib/                       sseHub (обёртка над открытыми SSE-соединениями Express) и чистые функции: genres, paginate, email
+  lib/                       sseHub (обёртка над открытыми SSE-соединениями Express) и чистые функции: genres, paginate, email, sanitizeEvent, toAnalyticsUser
 src/
-  main.tsx, App.tsx          точка входа (HashRouter); App: маршруты `/` и `/login`, Toast; logic/: usePresenter, tasks/restoreSession, watchFlags
-  api/                       запросы к нашему backend: httpClient (ApiError, коды, токен в заголовок), session (владеет токеном), auth, shows (владеет отменой), favorites, flags (подписка на SSE)
-  store/                     Zustand, только данные: auth, search, shows, favorites, flags, toast
-  lib/                       обёртки над внешним: eventStream (EventSource), storage (localStorage), locations (react-router и адреса страниц)
-  tasks/                     tasks для разных веток: startSession, endSession, loadFavorites, showToast, hideToast
+  main.tsx, App.tsx          точка входа (HashRouter); App: маршруты `/`, `/login` и `/analytics`, Toast; logic/: usePresenter, tasks/restoreSession, watchFlags
+  api/                       запросы к нашему backend: httpClient (ApiError, коды, токен в заголовок), session (владеет токеном), auth, shows (владеет отменой), favorites, flags (подписка на SSE), analytics (владеет visitorId)
+  store/                     Zustand, только данные: auth, search, shows, favorites, flags, toast, analytics
+  lib/                       обёртки над внешним: eventStream (EventSource), storage (localStorage), id (createId), locations (react-router и адреса страниц)
+  tasks/                     tasks для разных веток: startSession, endSession, loadFavorites, handleApiError (`unauthorized` → `endSession` и событие `session_expired`), trackEvent, showToast, hideToast
+  hooks/                     usePageView (событие «страница открыта»)
+  AnalyticsPage/             страница аналитики; logic/: usePresenter, tasks/ (loadAnalyticsUsers, loadUserHistory, selectAnalyticsUser, refreshAnalytics); UserList/, UserHistory/ (TimelineItem/, HistorySummary/, CategoryFilter/; logic/: getEventView, groupVisits, getSummary)
   LoginPage/                 страница входа; logic/: usePresenter, getLoginErrorText; tasks/: login
-  components/Toast/          уведомления (общий для приложения), logic/: usePresenter, getToastText
+  components/                Toast/ (уведомления, logic/: usePresenter, getToastText), StateMessage/ (подсказка, пусто, ошибка с Retry: общий для ShowList и AnalyticsPage)
   ShowsExplorer/             экран; дерево повторяет иерархию компонентов
-    logic/                     usePresenter, useToggleFavorite (нужен звёздочке и панели)
+    logic/                     usePresenter, useToggleFavorite (нужен звёздочке и панели), getShowBasics (постер, буква, год: нужен обоим вариантам ShowCard и FavoriteRow)
       tasks/                     loadShows, toggleFavorite: нужны нескольким веткам экрана
     SearchBar/logic/           usePresenter, useTermDebounce; tasks/: typeQuery, searchByTerm
     Genres/ (GenreChip/)       logic/tasks/: selectGenre
     Pagination/                logic/tasks/: goToPage
-    ShowList/                  logic/: usePresenter, getErrorText; ShowCard/ (FavoriteStar/, NeonCard/ — вариант для флага), ShowListSkeleton/, StateMessage/
-    UserBar/                   email и Log out (гостю — ссылка Log in); logic/tasks/: logout
+    ShowList/                  logic/: usePresenter, getErrorText; ShowCard/ (FavoriteStar/, NeonCard/ — вариант для флага), ShowListSkeleton/
+    UserBar/                   ссылка Analytics, email и Log out (гостю — ссылка Log in); logic/tasks/: logout
     FavoritesButton/           кнопка со счётчиком (только вошедшим); FavoritesPanel/ (FavoriteRow/, ConfirmDialog/; logic/tasks/: clearFavorites)
 ```
 
@@ -157,5 +164,8 @@ server: requireUser -> getSessionUser(token) -> email в res.locals -> tasks и�
 - Вход без пароля: любой, кто знает чужой email, войдёт под ним. Для учебного проекта это условие задания, для настоящего нужна проверка владения почтой.
 - Кэш не вытесняет устаревшие записи и не склеивает одновременные одинаковые запросы: для долгоживущего сервера это утечка памяти, для учебного проекта допустимо.
 - Запрос к TVmaze ограничен таймаутом 10 секунд; по таймауту клиент получает `upstream`. Сам запрос клиента к нашему backend обрывается через 15 секунд (`network`).
+- Аналитика лежит в памяти сервера (до 1000 событий на пользователя, самые старые вытесняются) и пропадает при перезапуске. Страница аналитики открыта всем, так что любой видит email и поисковые запросы остальных: в учебном проекте это условие задания.
+- Запись аналитики открыта и без лимита частоты, а все гости делят одну группу `anonymous` (1000 событий): один скрипт может вытеснить историю остальных гостей. Для настоящего продукта нужен лимит по IP и по `visitorId`.
+- Событие «сессия истекла» (`session_expired`) попадает в группу анонимов: сервер уже не знает, чей это токен (его перезапускали), а email с клиента ему доверять нельзя.
 - Тестов нет.
 - Запрос к TVmaze, который упал сетевой ошибкой, не повторяется автоматически: клиент получает 502 и кнопку Retry; причина пишется в лог сервера.

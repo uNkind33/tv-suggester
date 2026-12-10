@@ -88,7 +88,7 @@ Component → Interface → Presenter → Interface → Task → Store
 - **Токен принадлежит `api/session.ts`.** Только он читает и пишет `localStorage`; `request` сам добавляет `Authorization: Bearer`. Ни task, ни presenter, ни store токен не трогают и не передают.
 - **Начало и конец сессии — общие tasks** в `src/tasks/`: `startSession(user)` кладёт `user` в store и сразу грузит личные данные, `endSession()` стирает токен, `user` и все личные store. Заводишь новый личный store — добавь его очистку в `endSession`, а загрузку — в `startSession`. Не делай этого `useEffect`-ом по `user`.
 - **Права.** Backend — источник правды: за `requireUser` ходят только вошедшие, остальным `unauthorized` (401). Task клиента не шлёт запрос гостю и возвращает `{ error: 'unauthorized' }`. Presenter прав не проверяет: показывает toast по коду и скрывает то, что гостю недоступно (флаг `isVisible`).
-- **`unauthorized` из любого запроса** — сессии больше нет: task вызывает `endSession()` и возвращает код. Если сессия пропала сразу после входа (`startSession`), `login` отвечает `unauthorized`, а `restoreSession` молча оставляет гостя: сообщение «не удалось загрузить избранное» тут было бы неверным.
+- **`unauthorized` из любого запроса** — сессии больше нет: task передаёт ошибку в `handleApiError` (`src/tasks/`), он вызывает `endSession()` и возвращает код. Если сессия пропала сразу после входа (`startSession`), `login` отвечает `unauthorized`, а `restoreSession` молча оставляет гостя: сообщение «не удалось загрузить избранное» тут было бы неверным.
 - **Пользователь мог смениться, пока шёл запрос.** Task, которая откатывает store или снимает флаги после `await`, запоминает email до запроса и после него трогает store только для того же пользователя.
 - **Backend и пользователь.** `routes/requireUser` достаёт токен, спрашивает task `getSessionUser` и кладёт email в `res.locals`. Tasks получают `email` аргументом и не знают про заголовки и HTTP. Личные данные в `storage/` лежат под ключом email (`favorite[email][id]`). Нормализация email (`normalizeEmail`) и проверка формата — в task `createSession`: правило на сервере, клиент лишь подсказывает (`type="email"`).
 - **Таймаут** есть у каждого запроса (`REQUEST_TIMEOUT_MS` в `api/httpClient.ts`), иначе `App` ждал бы вход бесконечно. Битое тело запроса сервер отдаёт как `bad-request`, а не как 500.
@@ -98,6 +98,14 @@ Component → Interface → Presenter → Interface → Task → Store
 
 - **`lib/` — адаптер к внешнему:** `EventSource`, `localStorage`, SDK, сторонний пакет. Lib даёт свой интерфейс (`subscribeToStream`, `readStorage`), а presenter, task и `api/` зависят от него, а не от технологии. Lib не знает про store, tasks, React. Нужно обратиться к браузерному или внешнему API — сначала проверь, нет ли для него Lib, и заведи, если нет. Чистую функцию в Lib переносить не нужно.
 - **Флаги:** контракт в `shared/flags.ts` (имя, значения, default); новый флаг — запись там. Backend: `routes/flags` → `setFlag` → `storage/flags` + `lib/sseHub.broadcast`. Клиент: `watchFlags` (task) пишет флаги в `flagsStore`, presenter читает узким селектором, View по готовому флагу (`isNeon`) выбирает вариант: другая разметка — дочерний компонент (`ShowCard/NeonCard/`), только цвета — `data-` атрибут. Сменили флаг — экран обновился без перезагрузки, `useEffect` по store для этого не нужен.
+
+## 7.1. Аналитика
+
+- **Контракт** — `shared/analytics.ts`: `AnalyticsPayloads` (данные события) и `EVENT_CATEGORY`. Новое событие — запись в обеих таблицах и текст в `AnalyticsPage/UserHistory/logic/getEventView.ts`.
+- **Отправка:** `trackEvent(type, payload)` (`src/tasks/`), не ждёт, не падает, не показывает toast. Событие с результатом пишет task (там известен итог), чисто интерфейсное — presenter, «страница открыта» — `usePageView`. `visitorId` и отправка принадлежат `api/analytics.ts`.
+- **Порядок:** `login_succeeded` после `setToken`; `logout` ждём до запроса выхода, иначе событие запишется на гостя. Событие после `await` пишем, только если пользователь тот же (`isSameUser`), а итог (`total`) берём из результата своего запроса, не из store.
+- **Backend:** владельца события определяет сервер по токену (`optionalUser`), клиенту не верим (`lib/sanitizeEvent`). Нет токена — группа `anonymous`.
+- **Страница:** данные в `analyticsStore`, выбор и загрузка — tasks, тексты и группировка — presenter'ы.
 
 ## 8. Чек-лист перед тем как сказать «готово»
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFavoritesStore } from '@/store/favoritesStore'
 import { showToast } from '@/tasks/showToast'
+import { trackEvent } from '@/tasks/trackEvent'
 import { clearFavorites } from './tasks/clearFavorites'
 
 /** Кнопка «Clear all» нужна, когда есть что чистить списком: для одного шоу хватает звёздочки. */
@@ -39,8 +40,14 @@ export function usePresenter(onClose: () => void) {
     shows,
     canClear,
     isConfirmOpen,
-    askClear: () => setIsAsking(true),
-    cancelClear: () => setIsAsking(false),
+    askClear: () => {
+      trackEvent('favorites_clear_requested', { count: shows.length })
+      setIsAsking(true)
+    },
+    cancelClear: () => {
+      trackEvent('favorites_clear_cancelled')
+      setIsAsking(false)
+    },
     confirmClear,
   }
 }

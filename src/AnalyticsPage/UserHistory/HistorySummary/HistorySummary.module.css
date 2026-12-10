@@ -1,0 +1,6 @@
+.grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.card { display: flex; flex-direction: column-reverse; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.value { margin: 0; font-size: 1.5rem; font-weight: 800; }
+.label { color: var(--muted); font-size: 0.8rem; }
+.card[data-problem='true'] { border-color: var(--red); }
+.card[data-problem='true'] .value { color: var(--red); }

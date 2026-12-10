@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LOGIN_PATH } from '@/lib/locations'
+import { ANALYTICS_PATH, LOGIN_PATH } from '@/lib/locations'
 import { useAuthStore } from '@/store/authStore'
 import { logout } from './tasks/logout'
 
@@ -18,6 +18,7 @@ export function usePresenter() {
     isLoggedIn: email !== null,
     email,
     loginPath: LOGIN_PATH,
+    analyticsPath: ANALYTICS_PATH,
     logoutLabel: isPending ? 'Logging out…' : 'Log out',
     isPending,
     onLogout,
