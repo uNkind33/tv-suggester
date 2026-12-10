@@ -1,6 +1,5 @@
-import type { ShowsPage } from '@shared/api'
+import type { ApiErrorCode, ShowsPage } from '@shared/api'
 import { create } from 'zustand'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
 
 export type AsyncStatus = 'idle' | 'loading' | 'success' | 'error'
 

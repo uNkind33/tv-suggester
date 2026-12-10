@@ -1,5 +1,4 @@
-import type { Show } from '@shared/api'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
+import type { ApiErrorCode, Show } from '@shared/api'
 import type { AsyncStatus } from '@/store/showsStore'
 import ShowCard from './ShowCard/ShowCard'
 import ShowListSkeleton from './ShowListSkeleton/ShowListSkeleton'

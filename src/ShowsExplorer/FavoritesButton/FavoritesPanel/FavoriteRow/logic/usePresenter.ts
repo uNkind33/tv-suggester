@@ -1,4 +1,5 @@
 import type { Show } from '@shared/api'
+import { getShowBasics } from '@/ShowsExplorer/logic/getShowBasics'
 import { useToggleFavorite } from '@/ShowsExplorer/logic/useToggleFavorite'
 
 export function usePresenter(show: Show) {
@@ -6,7 +7,7 @@ export function usePresenter(show: Show) {
 
   return {
     thumbUrl: show.image?.medium ?? null,
-    meta: [show.premiered?.slice(0, 4), show.genres.join(' · ')].filter(Boolean).join(' · '),
+    meta: [getShowBasics(show).year, show.genres.join(' · ')].filter(Boolean).join(' · '),
     removeLabel: `Remove ${show.name} from favorites`,
     isPending,
     onRemove: toggle,

@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
+import type { ApiErrorCode } from '@shared/api'
 
 export function getLoginErrorText(code: ApiErrorCode): string {
   switch (code) {

@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router'
+import { HashRouter } from '@/lib/locations'
 import './index.css'
 import App from './App.tsx'
 

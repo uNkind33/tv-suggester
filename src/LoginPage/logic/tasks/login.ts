@@ -1,6 +1,6 @@
+import type { ApiErrorCode } from '@shared/api'
 import { postLogin } from '@/api/auth'
 import { toApiErrorCode } from '@/api/httpClient'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
 import { setToken } from '@/api/session'
 import { startSession } from '@/tasks/startSession'
 

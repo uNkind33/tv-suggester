@@ -1,5 +1,4 @@
-import { ERROR_CODES, type ErrorCode } from '@shared/api'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
+import { ERROR_CODES, type ErrorCode, type ApiErrorCode } from '@shared/api'
 import { getToken } from './session'
 
 /** Дольше этого запрос считаем потерянным (`network`): запас над таймаутом backend к TVmaze (10 с). */

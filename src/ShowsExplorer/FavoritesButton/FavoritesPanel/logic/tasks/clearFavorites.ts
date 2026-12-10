@@ -1,9 +1,8 @@
+import type { ApiErrorCode } from '@shared/api'
 import { deleteAllFavorites } from '@/api/favorites'
-import { toApiErrorCode } from '@/api/httpClient'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
 import { useAuthStore } from '@/store/authStore'
 import { useFavoritesStore } from '@/store/favoritesStore'
-import { endSession } from '@/tasks/endSession'
+import { handleApiError } from '@/tasks/handleApiError'
 
 export type ClearFavoritesResult = { error: null } | { error: ApiErrorCode }
 
@@ -22,9 +21,9 @@ export async function clearFavorites(): Promise<ClearFavoritesResult> {
     await deleteAllFavorites()
     return { error: null }
   } catch (error) {
-    const code = toApiErrorCode(error)
-    if (code === 'unauthorized') endSession() // сессия на сервере пропала: возвращать нечего
-    else if (useAuthStore.getState().user?.email === email) {
+    const code = handleApiError(error)
+    // `unauthorized`: сессии нет, возвращать нечего
+    if (code !== 'unauthorized' && useAuthStore.getState().user?.email === email) {
       useFavoritesStore.setState({ items: before.items, changes: before.changes })
     }
     return { error: code }

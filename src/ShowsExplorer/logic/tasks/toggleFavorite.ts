@@ -1,10 +1,8 @@
-import type { Show } from '@shared/api'
+import type { ApiErrorCode, Show } from '@shared/api'
 import { deleteFavorite, putFavorite } from '@/api/favorites'
-import { toApiErrorCode } from '@/api/httpClient'
-import type { ApiErrorCode } from '@/lib/apiErrorCode'
 import { useAuthStore } from '@/store/authStore'
 import { useFavoritesStore } from '@/store/favoritesStore'
-import { endSession } from '@/tasks/endSession'
+import { handleApiError } from '@/tasks/handleApiError'
 
 export type ToggleFavoriteResult =
   | { error: null; isFavorite: boolean }
@@ -50,9 +48,9 @@ export async function toggleFavorite(show: Show): Promise<ToggleFavoriteResult> 
     else await putFavorite(show.id)
     return { error: null, isFavorite: !wasFavorite }
   } catch (error) {
-    const code = toApiErrorCode(error)
-    if (code === 'unauthorized') endSession() // сессия на сервере пропала: откатывать нечего
-    else if (isSameUser()) {
+    const code = handleApiError(error)
+    // `unauthorized`: сессии нет, откатывать нечего
+    if (code !== 'unauthorized' && isSameUser()) {
       if (wasFavorite) add(show)
       else remove(show.id)
     }
