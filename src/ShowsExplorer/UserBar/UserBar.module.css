@@ -1,4 +1,7 @@
-.root { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.root { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+/* кнопки всегда справа, email (если есть) слева */
+.actions { display: flex; align-items: center; gap: 12px; margin-left: auto; flex: none; }
 
 .email {
   min-width: 0;

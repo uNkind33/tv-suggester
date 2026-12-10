@@ -1,5 +1,6 @@
 import { MAX_EMAIL_LENGTH, type ApiErrorCode } from '@shared/api'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
+import { usePageView } from '@/hooks/usePageView'
 import { HOME_PATH } from '@/lib/locations'
 import { useAuthStore } from '@/store/authStore'
 import { showToast } from '@/tasks/showToast'
@@ -7,6 +8,7 @@ import { getLoginErrorText } from './getLoginErrorText'
 import { login } from './tasks/login'
 
 export function usePresenter() {
+  usePageView('login')
   const isLoggedIn = useAuthStore((state) => state.user !== null)
   const [email, setEmail] = useState('')
   const [isPending, setIsPending] = useState(false)

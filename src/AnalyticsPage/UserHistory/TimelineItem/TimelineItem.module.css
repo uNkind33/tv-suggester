@@ -1,0 +1,22 @@
+.item { display: flex; align-items: baseline; gap: 10px; }
+
+.time { flex: none; width: 64px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--surface-hover);
+  font-size: 0.85rem;
+}
+
+.text { min-width: 0; overflow-wrap: anywhere; color: var(--text-soft); }
+
+.item[data-category='search'] .icon { background: rgb(124 92 255 / 28%); }
+.item[data-category='favorites'] .icon { background: rgb(255 200 87 / 25%); color: var(--gold); }
+.item[data-category='auth'] .icon { background: rgb(255 77 141 / 25%); }
+.item[data-problem='true'] .icon { background: rgb(255 84 112 / 30%); }
+.item[data-problem='true'] .text { color: var(--red); }

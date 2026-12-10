@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express, { type ErrorRequestHandler } from 'express'
+import { analyticsRouter } from '@/routes/analytics'
 import { authRouter } from '@/routes/auth'
 import { isClientError } from '@/lib/isClientError'
 import { favoritesRouter } from '@/routes/favorites'
@@ -21,6 +22,7 @@ export const app = express()
 app.use(cors({ origin: process.env.CORS_ORIGIN ?? true }))
 app.use(express.json({ limit: '10kb' }))
 app.use('/api/auth', authRouter)
+app.use('/api/analytics', analyticsRouter)
 app.use('/api/shows', showsRouter)
 app.use('/api/flags', flagsRouter)
 app.use('/api/favorites', requireUser, favoritesRouter)

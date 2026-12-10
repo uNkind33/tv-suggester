@@ -3,6 +3,7 @@ import { deleteFavorite, putFavorite } from '@/api/favorites'
 import { useAuthStore } from '@/store/authStore'
 import { useFavoritesStore } from '@/store/favoritesStore'
 import { handleApiError } from '@/tasks/handleApiError'
+import { trackEvent } from '@/tasks/trackEvent'
 
 export type ToggleFavoriteResult =
   | { error: null; isFavorite: boolean }
@@ -34,7 +35,10 @@ const setPending = (id: number, isPending: boolean) =>
  */
 export async function toggleFavorite(show: Show): Promise<ToggleFavoriteResult> {
   const email = useAuthStore.getState().user?.email
-  if (!email) return { error: 'unauthorized' }
+  if (!email) {
+    trackEvent('favorite_blocked_guest', { showId: show.id, showName: show.name })
+    return { error: 'unauthorized' }
+  }
   const isSameUser = () => useAuthStore.getState().user?.email === email
 
   const wasFavorite = useFavoritesStore.getState().items.some((item) => item.id === show.id)
@@ -46,11 +50,14 @@ export async function toggleFavorite(show: Show): Promise<ToggleFavoriteResult> 
   try {
     if (wasFavorite) await deleteFavorite(show.id)
     else await putFavorite(show.id)
+    // событие уходит с токеном, который есть сейчас: если пользователь сменился, оно чужое
+    if (isSameUser()) trackEvent(wasFavorite ? 'favorite_removed' : 'favorite_added', { showId: show.id, showName: show.name })
     return { error: null, isFavorite: !wasFavorite }
   } catch (error) {
     const code = handleApiError(error)
-    // `unauthorized`: сессии нет, откатывать нечего
+    // `unauthorized`: сессии нет, откатывать нечего и событие писать некому
     if (code !== 'unauthorized' && isSameUser()) {
+      trackEvent('favorite_failed', { error: code })
       if (wasFavorite) add(show)
       else remove(show.id)
     }
