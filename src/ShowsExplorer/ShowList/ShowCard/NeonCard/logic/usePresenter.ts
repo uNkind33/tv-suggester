@@ -1,5 +1,5 @@
 import type { Show } from '@shared/api'
-import { getShowBasics } from '@/ShowsExplorer/ShowList/ShowCard/logic/getShowBasics'
+import { getShowBasics } from '@/ShowsExplorer/logic/getShowBasics'
 
 /** Сколько жанров помещается чипами в карточку. */
 export const MAX_CHIPS = 3

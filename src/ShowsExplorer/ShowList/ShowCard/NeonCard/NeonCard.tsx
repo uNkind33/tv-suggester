@@ -1,5 +1,5 @@
 import type { Show } from '@shared/api'
-import FavoriteStar from '../FavoriteStar/FavoriteStar'
+import FavoriteStar from '@/ShowsExplorer/ShowList/ShowCard/FavoriteStar/FavoriteStar'
 import styles from './NeonCard.module.css'
 import { usePresenter } from './logic/usePresenter'
 

@@ -1,8 +1,7 @@
 import type { ApiErrorCode } from '@shared/api'
 import { fetchCurrentUser } from '@/api/auth'
-import { toApiErrorCode } from '@/api/httpClient'
 import { getToken } from '@/api/session'
-import { endSession } from '@/tasks/endSession'
+import { handleApiError } from '@/tasks/handleApiError'
 import { startSession } from '@/tasks/startSession'
 
 export type RestoreSessionResult =
@@ -22,10 +21,8 @@ export async function restoreSession(): Promise<RestoreSessionResult> {
     // сессия пропала между проверкой и загрузкой избранного: `endSession` уже всё сделала, человек гость
     return { error: null, favoritesError: favoritesError === 'unauthorized' ? null : favoritesError }
   } catch (error) {
-    const code = toApiErrorCode(error)
-    if (code !== 'unauthorized') return { error: code }
-
-    endSession()
-    return { error: null, favoritesError: null }
+    const code = handleApiError(error)
+    // `unauthorized`: токен протух, `handleApiError` уже закончила сессию, человек гость
+    return code === 'unauthorized' ? { error: null, favoritesError: null } : { error: code }
   }
 }
